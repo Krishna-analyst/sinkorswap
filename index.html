@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1687c9">
+<!-- The game's colours are its own. A phone in dark mode repaints a page that does not say so: light cards turn
+     dark and dark words pale (seen on a Xiaomi phone in dark mode with 0.24.0). "only light" tells it: as I am. -->
+<meta name="color-scheme" content="only light">
+<title>Sink or Swap</title>
+<link rel="icon" type="image/png" sizes="64x64" href="./icon-64.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<script>
+// The loading screen's own few lines (its looks are in the style below). They are up here, before the style sheets, so
+// that nothing holds them up: a script further down the page waits for every style sheet above it.
+//
+// Until the screen's big picture and its logo's shark are whole, the loading screen waits (boot-wait): it shows the
+// sea colour only. In the Android app the page is see-through meanwhile (boot-clear), and the phone's start screen
+// shows through it: the very same big picture. (Capacitor puts androidBridge into the page before any page script.)
+(function () {
+  var root = document.documentElement, native = typeof window.androidBridge !== 'undefined', mine = false, whole = {};
+  root.className = 'boot-wait' + (native ? ' boot-clear' : '');
+  function own() { // the page takes over: it draws the picture itself; the logo and the bar come in over it
+    if (mine) return;
+    mine = true;
+    root.classList.remove('boot-wait', 'boot-clear');
+    window.sosBootAt = performance.now();
+    var screen1 = document.getElementById('boot');
+    if (screen1) screen1.setAttribute('aria-label', words[8]);
+    setTimeout(tip, 1300);
+    requestAnimationFrame(fill);
+    // The app's window showed the same picture until now. Two frames on, when this screen is surely drawn, the app is
+    // told: it then shows a plain colour behind the page (a strip of the window stays to be seen beside the camera
+    // on phones with an old web view; android: WindowPlugin.java).
+    requestAnimationFrame(function () { requestAnimationFrame(function () { try { if (window.sosWindow) window.sosWindow.pageIsUp(); } catch (e) {} }); });
+  }
+  function ready(what) { whole[what] = true; if (whole.art && whole.shark) own(); }
+  /** a picture has loaded, or failed (called by the pictures themselves, below): the big one, the logo's shark */
+  window.sosArt = function (img) { var done = function () { ready('art'); }; if (img && img.decode) img.decode().then(done, done); else done(); };
+  window.sosBoot = function (img) { var done = function () { ready('shark'); }; if (img && img.decode) img.decode().then(done, done); else done(); };
+  setTimeout(own, native ? 2500 : 8000); // whatever happens, the page takes over
+  // The bar and its number move smoothly towards how far the loading really is (window.sosBootPart, which
+  // src/main.ts sets step by step; until that file has loaded, a slow creep). So the bar is seen to fill from its
+  // start, also on a phone, where half of the game has loaded before this screen is up; it never jumps and never
+  // stands at one number. (Seen on a phone with 0.25.0: the bar was at 94% in its first picture and stayed there.)
+  var shown = 0, last = 0;
+  function fill(now) {
+    var screen1 = document.getElementById('boot');
+    if (!screen1) return;
+    var part = typeof window.sosBootPart === 'number' ? window.sosBootPart : Math.min(0.1, (now - window.sosBootAt) / 8000);
+    var dt = Math.min(100, last ? now - last : 16);
+    last = now;
+    shown += (part - shown) * (1 - Math.exp(-dt / (part >= 1 ? 90 : 190)));   // (the last stretch is quick: the screen is about to leave)
+    if (part === 1 || part - shown < 0.004) shown = part; // finish before the loading screen fades
+    screen1.style.setProperty('--p', String(Math.max(0.03, Math.min(1, shown))));
+    var number = document.getElementById('bootPct'), text = Math.round(Math.min(1, shown) * 100) + '%';
+    if (number && number.textContent !== text) number.textContent = text;
+    requestAnimationFrame(fill);
+  }
+  // This screen's words: a tip for a wait that takes long (a first start, a slow phone), its name for a screen
+  // reader, and the line for a game that could not start. In English here; in the game's other languages from
+  // WORDS, which the build fills in from each language's table (vite.config.ts; src/i18n/boot.json lists the texts).
+  // The language is decided as src/i18n decides it (this screen is up before that has loaded): the one chosen in
+  // Settings, else the phone's own if the game has it, else English.
+  var EN = ['Tip:', 'Dash into rivals to push them into the sea.', 'Fell in? You are a shark now. Bite your way back!', 'A fin near the shore? Step back from the edge.',
+    'Eat dots to grow. Big blobs are hard to push.', 'The island shrinks. Stay near the middle.', 'Wins in a row pay extra coins.', 'Your first win of the day pays 50 coins more.',
+    'Loading the game', 'The game could not start. Please close it and open it again.'];
+  var WORDS = {"ar":["نصيحة:","اندفع نحو المنافسين لتدفعهم إلى البحر.","سقطت؟ أنت قرش الآن. عض لتعود!","زعنفة قرب الشاطئ؟ ابتعد عن الحافة.","كُل النقاط لتكبر. اللاعب الكبير يصعب دفعه.","الجزيرة تتقلص. ابق قرب الوسط.","الفوز المتتالي يمنحك عملات إضافية.","أول فوز في اليوم يمنحك 50 عملة إضافية.","جارٍ تحميل اللعبة","تعذر بدء اللعبة. أغلقها من فضلك ثم افتحها مجددًا."],"bn":["টিপস:","ছুটে গিয়ে ধাক্কা দিয়ে সবাইকে সমুদ্রে ফেলো।","পড়ে গেছ? এখন তুমি হাঙর। কামড়ে ফিরে এসো!","তীরের কাছে পাখনা? কিনারা থেকে সরে এসো।","ফোঁটা খেয়ে বড়ো হও। বড়োদের ধাক্কা দেওয়া কঠিন।","দ্বীপ ছোটো হতে থাকে। মাঝখানের কাছে থাকো।","টানা জিতলে বেশি কয়েন মেলে।","দিনের প্রথম জয়ে 50 কয়েন বেশি মেলে।","খেলা লোড হচ্ছে","খেলা শুরু হয়নি। অনুগ্রহ করে বন্ধ করে আবার খোলো।"],"de":["Tipp:","Spurte in Gegner, um sie ins Meer zu schieben.","Reingefallen? Du bist jetzt ein Hai. Beiß dich zurück!","Eine Flosse am Ufer? Geh weg vom Rand.","Friss Punkte, um zu wachsen. Große Blobs sind schwer zu schubsen.","Die Insel schrumpft. Bleib in der Mitte.","Siege in Folge bringen Extra-Münzen.","Dein erster Sieg des Tages bringt 50 Münzen mehr.","Das Spiel lädt","Das Spiel konnte nicht starten. Bitte schließe es und öffne es neu."],"es":["Consejo:","Embiste a los rivales a toda velocidad para empujarlos al mar.","¿Caíste? Ahora eres un tiburón. ¡Muerde para volver!","¿Una aleta cerca de la orilla? Aléjate del borde.","Come puntos para crecer. Los grandes son difíciles de empujar.","La isla se encoge. Quédate cerca del centro.","Ganar seguido da monedas extra.","Tu primera victoria del día da 50 monedas más.","Cargando el juego","El juego no pudo iniciar. Ciérralo y ábrelo de nuevo."],"fr":["Astuce :","Fonce sur les rivaux pour les pousser à la mer.","Tu tombes ? Te voilà requin. Mords pour revenir !","Un aileron près du bord ? Recule.","Mange des points pour grandir. Un gros blob est dur à pousser.","L'île rétrécit. Reste près du milieu.","Les victoires d'affilée rapportent plus de pièces.","Ta première victoire du jour rapporte 50 pièces de plus.","Chargement du jeu","Le jeu n'a pas pu démarrer. Ferme-le et rouvre-le."],"hi":["सुझाव:","तेज़ दौड़कर दूसरों को समुद्र में धकेलें.","गिर गए? अब आप शार्क हैं. काटकर वापस आएँ!","किनारे के पास शार्क का पंख? किनारे से दूर हटें.","बिंदु खाकर बड़े बनें. बड़े खिलाड़ी को धकेलना मुश्किल है.","टापू छोटा होता जाता है. बीच में रहें.","लगातार जीतने पर ज़्यादा सिक्के मिलते हैं.","दिन की पहली जीत पर 50 सिक्के ज़्यादा मिलते हैं.","गेम लोड हो रहा है","गेम शुरू नहीं हो सका. कृपया इसे बंद करके फिर खोलें."],"id":["Tips:","Dash ke lawan untuk mendorongnya ke laut.","Jatuh? Sekarang kamu hiu. Gigit dan kembali!","Ada sirip dekat tepi? Mundur dari pinggir.","Makan titik agar besar. Blob besar susah didorong.","Pulau mengecil. Tetap di dekat tengah.","Menang beruntun memberi koin ekstra.","Kemenangan pertama hari ini memberi 50 koin lebih banyak.","Memuat game","Game tidak bisa dimulai. Tutup lalu buka lagi."],"it":["Idea:","Scatta contro i rivali per spingerli in mare.","In acqua? Ora sei uno squalo. Mordi per tornare!","Una pinna vicino alla riva? Allontanati dal bordo.","Mangia puntini per crescere. I blob grandi sono difficili da spingere.","L'isola si restringe. Resta vicino al centro.","Le vittorie di fila danno monete extra.","La prima vittoria del giorno dà 50 monete in più.","Caricamento del gioco","Il gioco non è partito. Chiudilo e riaprilo."],"ja":["ヒント:","ダッシュでぶつかって、ライバルを海に押し出そう。","落ちた？ 今はサメ。かみついて戻ろう！","岸の近くにヒレ？ ふちから離れよう。","粒を食べて育とう。大きい子は押しにくい。","島は小さくなります。真ん中に近いほうが安全。","連勝するとコインがふえます。","1日の初勝利は、コインが50多くもらえます。","ゲームを読み込み中","ゲームを始められませんでした。いったん閉じて、もう一度開いてください。"],"ko":["팁:","대시로 부딪쳐서 상대를 바다로 밀어내요.","빠졌나요? 이제 상어예요. 물어서 돌아가요!","해안 근처에 지느러미가? 가장자리에서 물러나요.","점을 먹고 커져요. 큰 블롭은 밀기 어려워요.","섬이 줄어들어요. 가운데에 있어요.","연승하면 코인을 더 줘요.","하루 첫 승리는 코인 50개를 더 줘요.","게임을 불러오는 중","게임을 시작할 수 없어요. 닫았다가 다시 열어 주세요."],"mr":["टीप:","वेगाने धावून इतरांना समुद्रात ढकला.","पडलात? आता तुम्ही शार्क आहात. चावून परत या!","काठाजवळ शार्कचा पर? काठापासून मागे हटा.","ठिपके खाऊन वाढा. मोठ्या खेळाडूला ढकलणे कठीण असते.","बेट लहान होत जाते. मध्यभागी राहा.","सलग जिंकल्यास जास्त नाणी मिळतात.","दिवसाच्या पहिल्या विजयावर 50 नाणी जास्त मिळतात.","खेळ लोड होत आहे","खेळ सुरू होऊ शकला नाही. कृपया तो बंद करून पुन्हा उघडा."],"pt":["Dica:","Corra contra os rivais para jogá-los no mar.","Caiu? Agora você é tubarão. Morda para voltar!","Uma nadadeira perto da margem? Afaste-se da beirada.","Coma pontos para crescer. Personagens grandes são difíceis de empurrar.","A ilha encolhe. Fique perto do meio.","Vitórias seguidas dão moedas extras.","Sua primeira vitória do dia dá 50 moedas a mais.","Carregando o jogo","O jogo não conseguiu iniciar. Feche e abra de novo."],"ru":["Совет:","Врежься в соперников рывком, и они в море.","Упадёшь в воду — станешь акулой. Кусай и возвращайся!","Плавник у берега? Отойди от края.","Ешь точки и расти. Больших игроков трудно толкать.","Остров уменьшается. Держись ближе к центру.","Победы подряд дают больше монет.","Первая победа дня даёт на 50 монет больше.","Загрузка игры","Игра не запустилась. Закрой её и открой снова."],"ta":["குறிப்பு:","மோதி எதிரிகளைக் கடலில் தள்ளுங்கள்.","விழுந்துவிட்டீர்களா? இப்போது நீங்கள் சுறா. கடித்துத் திரும்புங்கள்!","கரை அருகே துடுப்பா? விளிம்பிலிருந்து பின்வாங்குங்கள்.","புள்ளிகளைத் தின்று வளருங்கள். பெரிய பிளாப்களைத் தள்ளுவது கடினம்.","தீவு சுருங்கும். நடுவே இருங்கள்.","தொடர் வெற்றிகளுக்கு கூடுதல் நாணயங்கள்.","நாளின் முதல் வெற்றிக்கு 50 நாணயங்கள் கூடுதல்.","ஆட்டம் ஏற்றுகிறது","ஆட்டம் தொடங்கவில்லை. மூடி மீண்டும் திறங்கள்."],"te":["చిట్కా:","ప్రత్యర్థులపైకి దూసుకెళ్లి సముద్రంలోకి తోయండి.","పడ్డారా? ఇప్పుడు మీరు షార్క్. కొరికి వెనక్కి రండి!","ఒడ్డు దగ్గర షార్క్ రెక్క కనిపించిందా? అంచు నుంచి వెనక్కి జరగండి.","చుక్కలు తిని పెరగండి. పెద్ద బ్లాబ్‌లను తోయడం కష్టం.","ద్వీపం చిన్నదవుతుంది. మధ్యలో ఉండండి.","వరుస గెలుపులకు ఎక్కువ నాణేలు వస్తాయి.","రోజులో మొదటి గెలుపుకు 50 నాణేలు ఎక్కువ వస్తాయి.","ఆట లోడ్ అవుతోంది","ఆట మొదలు కాలేదు. దయచేసి మూసివేసి మళ్ళీ తెరవండి."],"tr":["İpucu:","Rakiplere fırlayıp onları denize it.","Düştün mü? Artık köpekbalığısın. Isırarak geri dön!","Kıyıda yüzgeç mi var? Kenardan uzaklaş.","Nokta yiyerek büyü. Büyük karakterleri itmek zordur.","Ada küçülür. Ortaya yakın dur.","Üst üste galibiyet fazladan jeton kazandırır.","Günün ilk galibiyeti 50 jeton fazla verir.","Oyun yükleniyor","Oyun başlatılamadı. Lütfen kapatıp yeniden aç."],"ur":["مشورہ:","تیز دوڑ کر مخالفوں کو سمندر میں دھکیلیں۔","گر گئے؟ اب آپ شارک ہیں۔ کاٹ کر واپس آئیں!","کنارے کے پاس شارک کا پر؟ کنارے سے پیچھے ہٹیں۔","نقطے کھا کر بڑے بنیں۔ بڑے کھلاڑی کو دھکیلنا مشکل ہے۔","جزیرہ چھوٹا ہوتا جاتا ہے۔ بیچ میں رہیں۔","مسلسل جیتنے پر زیادہ سکے ملتے ہیں۔","دن کی پہلی جیت پر 50 سکے زیادہ ملتے ہیں۔","گیم لوڈ ہو رہا ہے","گیم شروع نہیں ہو سکا۔ براہ کرم اسے بند کر کے دوبارہ کھولیں۔"],"vi":["Mẹo:","Lao vào đối thủ để đẩy họ xuống biển.","Rơi xuống? Giờ bạn là cá mập. Cắn để quay lại!","Có vây cá gần bờ? Lùi xa khỏi mép đảo.","Ăn chấm để lớn lên. Người to khó bị đẩy.","Hòn đảo nhỏ dần. Ở gần giữa đảo nhé.","Thắng liên tiếp được thêm xu.","Thắng đầu ngày được thêm 50 xu.","Đang tải game","Game không khởi động được. Hãy đóng và mở lại."],"zh":["提示：","冲向对手，把他们推进海里。","掉下水了？你变成鲨鱼了，咬回岛上吧！","岸边有鱼鳍？离岸边远一点。","吃点变大，大个子很难被推。","岛会缩小，待在中间。","连胜会多给金币。","每天的首胜多给50金币。","游戏加载中","游戏没能启动，请关闭后重新打开。"]};
+  var lang = 'en', has = function (c) { return c === 'en' || !!WORDS[c]; };
+  try {
+    var asked = (/[?&]lang=([a-z]+)/.exec(location.search) || [])[1], kept = localStorage.getItem('sos_lang'), phone = navigator.languages || [navigator.language];
+    if (asked && has(asked)) lang = asked; else if (kept && has(kept)) lang = kept;
+    else for (var i = 0; i < phone.length; i++) { var c = String(phone[i] || '').toLowerCase().split('-')[0]; if (c === 'in') c = 'id'; if (has(c)) { lang = c; break; } }
+  } catch (e) {}
+  var words = WORDS[lang] || EN;
+  root.lang = lang;
+  window.sosBootWords = words;
+  function tip() {
+    var p = document.getElementById('bootTip');
+    if (!p || !document.body.classList.contains('booting')) return;
+    var b = document.createElement('b');
+    b.textContent = words[0];
+    p.textContent = '';
+    p.appendChild(b);
+    p.appendChild(document.createTextNode(' ' + words[1 + Math.floor(Math.random() * 7)]));
+    p.classList.add('on');
+  }
+})();
+</script>
+<style>html,body{background:#1687c9;height:100%;margin:0}html{-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%}:root{--boot-w:168px;--boot-lx:0px;--boot-ly:calc(env(safe-area-inset-top,0px) + 13vh + 42px)}html.boot-clear,html.boot-clear body{background:0 0}#boot{z-index:999;background:#1687c9;transition:opacity .28s;position:fixed;top:0;bottom:0;left:0;right:0;overflow:hidden}html.boot-clear #boot{background:0 0}html.boot-wait #boot>*{visibility:hidden}#boot.gone{opacity:0;pointer-events:none}.boot-art{isolation:isolate;position:absolute;top:0;bottom:0;left:0;right:0}.boot-art img{object-fit:cover;object-position:50% 54%;transform-origin:50% 64%;width:100%;height:100%;position:absolute;top:0;left:0}@media (orientation:portrait) and (min-aspect-ratio:428/1000) and (max-aspect-ratio:475/1000),(orientation:landscape) and (min-aspect-ratio:2105/1000) and (max-aspect-ratio:2336/1000){.boot-art img{object-fit:fill}}.boot-art:before{content:"";z-index:1;mix-blend-mode:screen;background:conic-gradient(from -78deg at 50% 100%,#fff0 0deg,#fffadc33 7deg,#fff0 15deg 31deg,#fffadc26 38deg,#fff0 47deg 66deg,#fffadc33 74deg,#fff0 84deg 101deg,#fffadc26 110deg,#fff0 119deg 138deg,#fffadc33 147deg,#fff0 156deg);height:33%;position:absolute;top:0;left:0;right:0;-webkit-mask-image:radial-gradient(90% 100% at 50% 100%,#000 12%,#0000 82%);mask-image:radial-gradient(90% 100% at 50% 100%,#000 12%,#0000 82%)}.boot-art:after{content:"";z-index:1;background:linear-gradient(#04286800,#042868d6 80%);height:24%;position:absolute;bottom:0;left:0;right:0}.boot-logo{left:calc(50% + var(--boot-lx));top:var(--boot-ly);width:var(--boot-w);position:absolute;transform:translate(-50%,-50%)}.boot-shark{filter:drop-shadow(0 6px #0318464d);opacity:0;width:100%;height:auto;display:block}.boot-word{left:50%;top:calc(100% - var(--boot-w) * .3);filter:drop-shadow(0 5px #03184666);opacity:0;width:min(86vw,330px);height:auto;position:absolute;transform:translate(-50%)}.boot-load{left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));opacity:0;width:min(100% - 44px,520px);position:absolute;transform:translate(-50%)}.boot-load .bar{background:#031a4abd;border-radius:15px;height:28px;position:relative;box-shadow:0 0 0 3px #fff,0 6px 0 3px #0318466b,inset 0 3px #0000005c}.boot-load .bar i{width:calc((100% - 6px) * var(--p,.04));background:linear-gradient(#fff27a,#ffb21a);border-radius:12px;min-width:22px;position:absolute;top:3px;bottom:3px;left:3px;overflow:hidden;box-shadow:inset 0 -4px #d6780073}.boot-load .bar i:after{content:"";background:linear-gradient(100deg,#fff0 35%,#fffc 50%,#fff0 65%) 0 0/220% 100%;animation:1.3s linear infinite bootShine;position:absolute;top:0;bottom:0;left:0;right:0}.boot-load .pct{font-variant-numeric:tabular-nums;letter-spacing:.03em;color:#fff;text-shadow:0 1.5px #0a2a66,0 -1.5px #0a2a66,1.5px 0 #0a2a66,-1.5px 0 #0a2a66,1px 1px #0a2a66,-1px 1px #0a2a66,1px -1px #0a2a66,-1px -1px #0a2a66,0 3px #03184680;place-items:center;font:900 15px/1 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;display:grid;position:absolute;top:0;bottom:0;left:0;right:0}.boot-load .fin{left:calc(3px + (100% - 6px) * var(--p,.04));width:40px;height:40px;margin-left:-20px;animation:1.1s ease-in-out infinite bootFin;position:absolute;bottom:19px}.boot-tip{left:50%;bottom:calc(68px + env(safe-area-inset-bottom,0px));text-align:center;text-wrap:balance;color:#fff;text-shadow:0 2px #03184680;opacity:0;width:min(100% - 44px,520px);margin:0;font:800 14px/1.35 Recursive Casual,SoS Deva,SoS Beng,SoS Taml,SoS Telu,SoS Arab,SoS Ext,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;transition:opacity .45s;position:absolute;transform:translate(-50%)}.boot-tip.on{opacity:1}.boot-tip b{color:#ffe066}html:not(.boot-wait) .boot-art img{animation:10s cubic-bezier(.25,.6,.4,1) forwards bootNear}html:not(.boot-wait) .boot-art:before{animation:.7s ease-out bootGlowIn,4.5s ease-in-out .7s infinite alternate bootGlow}html:not(.boot-wait) .boot-art:after{animation:.5s ease-out both bootShade}html:not(.boot-wait) .boot-shark{animation:.55s cubic-bezier(.3,1.35,.5,1) both bootIn,2.6s ease-in-out .55s infinite bootBob}html:not(.boot-wait) .boot-word{animation:.5s cubic-bezier(.2,1.4,.4,1) .16s forwards bootWord}html:not(.boot-wait) .boot-load{animation:.4s ease-out .12s forwards bootUp}@keyframes bootFade{to{opacity:1}}@keyframes bootShade{0%{opacity:0}to{opacity:1}}@keyframes bootNear{0%{transform:none}to{transform:scale(1.06)}}@keyframes bootGlowIn{0%{opacity:0}to{opacity:.45}}@keyframes bootGlow{0%{opacity:.45}to{opacity:1}}@keyframes bootIn{0%{opacity:0;transform:translateY(30px)scale(.55)}45%{opacity:1}to{opacity:1;transform:none}}@keyframes bootBob{50%{transform:translateY(-7px)}}@keyframes bootWord{0%{opacity:0;transform:translate(-50%)translateY(20px)scale(.84)}to{opacity:1;transform:translate(-50%)}}@keyframes bootUp{0%{opacity:0;transform:translate(-50%)translateY(14px)}to{opacity:1;transform:translate(-50%)}}@keyframes bootShine{0%{background-position:120% 0}to{background-position:-120% 0}}@keyframes bootFin{0%,to{transform:translateY(0)rotate(-5deg)}50%{transform:translateY(-3px)rotate(5deg)}}@media (max-height:480px){:root{--boot-w:114px;--boot-lx:calc(max(22vw,150px) - 50vw);--boot-ly:calc(env(safe-area-inset-top,0px) + 31vh)}.boot-word{width:min(52vw,232px)}.boot-art img{object-position:50% 46%;transform-origin:50%}.boot-art:before{display:none}.boot-art:after{height:38%}.boot-load{bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(100% - 56px,560px)}.boot-load .bar{height:24px}.boot-load .pct{font-size:13.5px}.boot-load .fin{width:34px;height:34px;margin-left:-17px;bottom:16px}.boot-tip{bottom:calc(48px + env(safe-area-inset-bottom,0px));width:min(92vw,560px);font-size:13px}}@media (prefers-reduced-motion:reduce){html:not(.boot-wait) .boot-art img,.boot-art:before,.boot-load .bar i:after,.boot-load .fin{animation:none!important}html:not(.boot-wait) .boot-shark,html:not(.boot-wait) .boot-word{animation:.3s forwards bootFade}}body.booting #match,body.booting #shell{visibility:hidden}</style>
+  <script type="module" crossorigin src="./assets/index-CSTJmL_J.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CmQDkRHs.css">
+</head>
+<body class="booting">
+<div id="boot" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" translate="no">
+  <div class="boot-art" aria-hidden="true">
+    <picture>
+      <source media="(orientation:landscape)" srcset="./assets/poster_wide-BbqhnzVr.webp" width="2400" height="1080">
+      <img src="./assets/poster_tall-DOjdgDhh.webp" alt="" width="1080" height="2400" fetchpriority="high" onload="sosArt(this)" onerror="sosArt(this)">
+    </picture>
+  </div>
+  <div class="boot-logo">
+    <img class="boot-shark" src="./assets/shark-DLepaXKV.webp" alt="" width="640" height="613" fetchpriority="high" onload="sosBoot(this)" onerror="sosBoot(this)">
+    <img class="boot-word" src="./assets/wordmark-APLXj6nd.webp" alt="Sink or Swap" width="1767" height="444" fetchpriority="high">
+  </div>
+  <div class="boot-load">
+    <div class="bar"><i></i><b class="pct" id="bootPct">0%</b><img class="fin" src="./assets/fin-BxJyeUS5.webp" alt="" width="192" height="192"></div>
+  </div>
+  <p class="boot-tip" id="bootTip"></p>
+</div>
+<div id="match"></div>
+<div id="shell"></div>
+</body>
+</html>
